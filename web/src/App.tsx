@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Check, X, Loader2, ShieldAlert, Lock, LockOpen, ExternalLink, FileWarning, KeyRound, RefreshCw, Siren, Github,
+} from "lucide-react";
+import {
+  TRIAL, TRIAL_ID, LEDGER, RELEASE_PURPOSE, DEPLOYMENT, NET, loadTrial, loadInvestigator, keyStatus, tryOpen, openResealed, breakMessage,
+  signBreak, strangerKey, requestBreak, simulateBreak, tamper, subjectLabel, short, txUrl, addrUrl,
+  type Investigator, type Envelope, type BreakRec,
+} from "./lib/chain";
+
+type Trial = Awaited<ReturnType<typeof loadTrial>>;
+type Keys = Awaited<ReturnType<typeof keyStatus>>;
+type Entry = { mnemonic: string; displayName: string; name: string; site: string; account: string };
+
+const REASONS = [
+  "Anaphylaxis: treating team must know whether active drug was given",
+  "Suspected overdose: dose-specific antidote decision",
+  "Serious adverse event: treatment depends on study drug exposure",
+  "Pregnancy: counselling depends on exposure",
+];
+const REPO = import.meta.env.VITE_REPO_URL || "https://github.com/ritesh59697/codebreak";
+
+export function App() {
+  const [trial, setTrial] = useState<Trial | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [who, setWho] = useState(0);
+  const [inv, setInv] = useState<Investigator | null>(null);
+  const [keys, setKeys] = useState<Keys | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+
+  const refresh = useCallback(async () => {
+    try { setTrial(await loadTrial()); setError(null); } catch (e) { setError(`Could not reach the QoreChain testnet: ${(e as Error).message}`); }
+  }, []);
+
+  useEffect(() => { refresh(); fetch("/demo/investigators.json").then((r) => r.json()).then((j) => setEntries(j.investigators)); }, [refresh]);
+  useEffect(() => {
+    if (!entries[who]) return;
+    setInv(null); setKeys(null); setSelected(null);
+    loadInvestigator(entries[who]).then(async (i) => { setInv(i); setKeys(await keyStatus(i)); });
+  }, [entries, who]);
+
+  const bySubject = useMemo(() => new Map(trial?.breaks.map((b) => [b.subject, b]) ?? []), [trial]);
+  const env = trial?.envelopes.find((e) => e.subject === selected) ?? null;
+
+  return (
+    <div className="wrap">
+      <header className="top">
+        <div className="brand">
+          <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden><rect x="3" y="7" width="26" height="18" rx="2" fill="#E8D9B5" stroke="#5B4A2E" strokeWidth="1.5"/><path d="M3 9l13 9 13-9" fill="none" stroke="#5B4A2E" strokeWidth="1.5"/><circle cx="16" cy="18" r="4" fill="#A3261C"/></svg>
+          <div><h1>Codebreak</h1><p>Emergency unblinding for blinded clinical trials</p></div>
+        </div>
+        <div className="net">
+          <span className="pill">{NET.chainId} testnet</span>
+          <a className="pill" href={addrUrl(LEDGER)} target="_blank" rel="noreferrer">ledger {short(LEDGER, 6, 4)} <ExternalLink size={12} aria-hidden /></a>
+          <a className="pill" href={REPO} target="_blank" rel="noreferrer"><Github size={12} aria-hidden /> source</a>
+        </div>
+      </header>
+
+      <section className="lede">
+        <div>
+          <h2>Break one subject's code. Leave every other envelope sealed. Show everyone you did.</h2>
+          <p>
+            Each subject's treatment arm in {TRIAL.id} is sealed with ML-KEM-1024 to the unblinding desk and the DSMB, and the envelopes sit on chain.
+            Investigators can't open them. In an emergency the investigator signs a request with their ML-DSA-87 key. The contract checks that signature
+            with QoreChain's <code>pqcVerify</code> precompile, the desk re-seals that one arm to the investigator, and the break becomes a public record.
+          </p>
+        </div>
+        <div className="facts" aria-live="polite">
+          <div className="fact"><b>{trial ? trial.subjects : "–"}</b><span>sealed envelopes</span></div>
+          <div className="fact seal"><b>{trial ? trial.broken : "–"}</b><span>codes broken</span></div>
+          <div className="fact"><b>{TRIAL.sites.length}</b><span>sites</span></div>
+        </div>
+      </section>
+
+      {error && <div className="result err" role="alert">{error} <button className="btn secondary" onClick={refresh}><RefreshCw size={14} aria-hidden /> Retry</button></div>}
+
+      <div className="grid">
+        <div>
+          <section className="panel">
+            <header>
+              <h3>{TRIAL.id} code-break envelopes</h3>
+              <small>{TRIAL.synthetic}</small>
+            </header>
+            <div className="body">
+              {!trial && !error && <div className="loading"><Loader2 className="spin" size={18} aria-hidden /> Reading envelopes from the chain…</div>}
+              {trial && TRIAL.sites.map((s) => (
+                <div className="site" key={s.code}>
+                  <h4>{s.name} · {s.displayName}{keys && keys.site === Number(s.code) && <span className="pill ok">your site</span>}</h4>
+                  <div className="envs">
+                    {trial.envelopes.filter((e) => Math.floor(e.subject / 1000) === Number(s.code)).sort((a, b) => a.subject - b.subject).map((e) => {
+                      const broken = bySubject.has(e.subject);
+                      const mine = keys?.site === Math.floor(e.subject / 1000);
+                      return (
+                        <button key={e.subject} className={`env ${broken ? "broken" : ""} ${selected === e.subject ? "selected" : ""} ${mine ? "" : "other"}`}
+                          onClick={() => setSelected(e.subject)} aria-pressed={selected === e.subject}
+                          aria-label={`Subject ${subjectLabel(e.subject)}, ${broken ? "code broken" : "sealed"}`}>
+                          <span className="n">{subjectLabel(e.subject)}</span>
+                          <span className="wax" aria-hidden />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel ledger">
+            <header><h3>Break ledger</h3><small>Every unblinding, read from <code>CodeBroken</code> events</small></header>
+            {trial && trial.breaks.length === 0 && <div className="empty">No code has been broken. Every envelope is still sealed.</div>}
+            {trial && trial.breaks.length > 0 && (
+              <table>
+                <thead><tr><th>Subject</th><th>Investigator</th><th>Reason given</th><th>When</th><th>Transaction</th></tr></thead>
+                <tbody>
+                  {[...trial.breaks].sort((a, b) => Number(b.block - a.block)).map((b) => (
+                    <tr key={b.tx}>
+                      <td className="mono">{subjectLabel(b.subject)}</td>
+                      <td>{investigatorName(entries, b.investigator, inv)} <span className="mono">{short(b.investigator, 6, 4)}</span></td>
+                      <td>{b.reason}</td>
+                      <td>{b.at ? new Date(b.at).toLocaleString() : "–"}</td>
+                      <td><a href={txUrl(b.tx)} target="_blank" rel="noreferrer" className="mono">{short(b.tx, 8, 6)}</a></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section className="how" aria-label="How it works">
+            <div><b>1 · Sealed at randomisation</b>Each arm is sealed with QoreSeal (ML-KEM-1024 + X25519) to the desk and the DSMB, whose keys are registered on chain and bound by ML-DSA-87-signed cards.</div>
+            <div><b>2 · Signed request</b>The investigator signs subject, reason and a nonce with ML-DSA-87 in the browser. No password, no phone call.</div>
+            <div><b>3 · Checked on chain</b>The contract reads the investigator's key with <code>pqcKeyStatus</code>, needs proof of possession, and verifies the signature with <code>pqcVerify</code>.</div>
+            <div><b>4 · One envelope opens</b>The desk re-seals that arm to the investigator's registered ML-KEM-1024 key. Each code breaks once, and the break is public.</div>
+          </section>
+        </div>
+
+        <aside className="side">
+          <section className="panel">
+            <header><h3>You are the investigator</h3><small>keys live in this browser</small></header>
+            <div className="body who">
+              {entries.length > 1 && (
+                <select value={who} onChange={(e) => setWho(Number(e.target.value))} aria-label="Choose investigator">
+                  {entries.map((e, i) => <option key={e.account} value={i}>{e.displayName} · {e.name}</option>)}
+                </select>
+              )}
+              {!inv && <div className="loading"><Loader2 className="spin" size={18} aria-hidden /> Deriving keys…</div>}
+              {inv && (
+                <>
+                  <div className="name">{inv.displayName}</div>
+                  <dl className="kv">
+                    <dt>Account</dt><dd><a className="mono" href={addrUrl(inv.cosmos)} target="_blank" rel="noreferrer">{short(inv.cosmos, 10, 6)}</a></dd>
+                    <dt>ML-DSA-87</dt><dd>{keys ? <Status ok={keys.pq && keys.pqMine} text={keys.pq ? `on chain, ${keys.pqBytes} B` : "not registered"} /> : "…"}</dd>
+                    <dt>ML-KEM-1024</dt><dd>{keys ? <Status ok={keys.kem && keys.kemMine} text={keys.kem ? `on chain, ${keys.kemBytes} B` : "not registered"} /> : "…"}</dd>
+                    <dt>Enrolled</dt><dd>{keys ? <Status ok={keys.site > 0} text={keys.site ? `site ${String(keys.site).padStart(2, "0")}` : "no"} /> : "…"}</dd>
+                  </dl>
+                  <p className="note">A synthetic testnet investigator. Its key is public on purpose so anyone can try an unblinding. Never publish a real key.</p>
+                </>
+              )}
+            </div>
+          </section>
+
+          {inv && keys && trial && (
+            selected === null || !env
+              ? <section className="panel"><div className="body empty">Pick a subject's envelope to act on it.</div></section>
+              : <SubjectPanel key={`${inv.evm}-${selected}`} inv={inv} keys={keys} env={env} brk={bySubject.get(selected) ?? null} desk={trial.desk} onDone={refresh} />
+          )}
+        </aside>
+      </div>
+
+      <footer className="foot">
+        <span>Codebreak · built for QoreChain Build Before Q-Day (Encrypted Apps) · testnet only, nothing here has value</span>
+        <span>Ledger deployed in <a href={txUrl(DEPLOYMENT.deployTx)} target="_blank" rel="noreferrer" className="mono">{short(DEPLOYMENT.deployTx, 8, 6)}</a> · trial id <span className="mono">{short(TRIAL_ID, 8, 6)}</span></span>
+      </footer>
+    </div>
+  );
+}
+
+function investigatorName(entries: Entry[], addr: string, inv: Investigator | null) {
+  if (inv && inv.evm.toLowerCase() === addr.toLowerCase()) return inv.displayName;
+  return "";
+}
+
+function Status({ ok, text }: { ok: boolean; text: string }) {
+  return <>{ok ? <Check size={14} className="tick" aria-hidden /> : <X size={14} className="cross" aria-hidden />}<span>{text}</span></>;
+}
+
+type Step = { text: string; state: "pending" | "running" | "done" | "failed" };
+
+function SubjectPanel({ inv, keys, env, brk, desk, onDone }: { inv: Investigator; keys: Keys; env: Envelope; brk: BreakRec | null; desk: `0x${string}`; onDone: () => void }) {
+  const label = subjectLabel(env.subject);
+  const mySite = keys.site === Math.floor(env.subject / 1000);
+  const [reason, setReason] = useState(REASONS[0]);
+  const [busy, setBusy] = useState(false);
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [result, setResult] = useState<JSX.Element | null>(null);
+
+  const mineBroken = brk && brk.investigator.toLowerCase() === inv.evm.toLowerCase();
+
+  function attemptOpen() {
+    const r = tryOpen(inv, env.bytes, TRIAL.purpose);
+    setResult(r.ok
+      ? <Reveal arm={r.arm} note="Opened with your key." />
+      : <div className="result refused" role="status"><strong><Lock size={14} aria-hidden /> Your key can't open this envelope.</strong>
+          <div>It is sealed to the unblinding desk and the DSMB only ({r.code}). The ciphertext is public on chain; reading it needs one of their ML-KEM-1024 keys.</div>
+          <div className="meta">Envelope {env.bytes.length} bytes · hash <span className="mono">{short(env.hash, 10, 8)}</span> · <a href={txUrl(env.tx)} target="_blank" rel="noreferrer">posted in tx</a></div></div>);
+  }
+
+  function attemptTamper() {
+    if (!brk) return;
+    const r = tryOpen(inv, tamper(brk.resealed), RELEASE_PURPOSE);
+    setResult(<div className="result refused" role="status"><strong><FileWarning size={14} aria-hidden /> One bit changed: refused.</strong>
+      <div>{r.ok ? "It opened (this should never happen)." : `The envelope is authenticated, so any change is caught (${r.code}).`}</div></div>);
+  }
+
+  function openMine() {
+    if (!brk) return;
+    const r = tryOpen(inv, brk.resealed, RELEASE_PURPOSE);
+    setResult(r.ok ? <Reveal arm={r.arm} note="Re-opened from the release envelope on chain." tx={brk.tx} /> : <div className="result err">Could not open: {r.code}</div>);
+  }
+
+  async function run(forged: boolean) {
+    setBusy(true); setResult(null);
+    const s: Step[] = [
+      { text: forged ? "Sign with a key the chain has never seen" : "Sign subject, reason and nonce with your ML-DSA-87 key", state: "running" },
+      { text: "Desk checks enrolment, site, signature and your recipient card", state: "pending" },
+      { text: "Contract verifies the signature with pqcVerify and records the break", state: "pending" },
+      { text: "Open the release envelope with your ML-KEM-1024 key", state: "pending" },
+    ];
+    const upd = (i: number, state: Step["state"]) => { s[i] = { ...s[i], state }; if (state === "done" && s[i + 1]) s[i + 1] = { ...s[i + 1], state: "running" }; setSteps([...s]); };
+    setSteps([...s]);
+    try {
+      const { msg } = await breakMessage(inv, env.subject, reason);
+      const signature = signBreak(forged ? strangerKey().secretKey : inv.pq.secretKey, msg);
+      upd(0, "done");
+      if (forged) {
+        const sim = await simulateBreak(desk, env.subject, inv.evm, reason, signature);
+        let deskSays = "";
+        try { await requestBreak({ subject: env.subject, investigator: inv.evm, reason, signature, card: inv.card }); deskSays = "accepted (should never happen)"; }
+        catch (e) { deskSays = (e as Error).message; }
+        upd(1, "failed");
+        setResult(<div className="result refused" role="status"><strong><ShieldAlert size={14} aria-hidden /> Forged request refused twice.</strong>
+          <div>Desk: {deskSays}.</div>
+          <div>Contract (eth_call as the desk): {sim.reverted ? <code>{sim.error}</code> : "would accept"}.</div>
+          <div className="meta">Nothing was written. Subject {label} stays sealed.</div></div>);
+        return;
+      }
+      const res = await requestBreak({ subject: env.subject, investigator: inv.evm, reason, signature, card: inv.card });
+      upd(1, "done"); upd(2, "done");
+      const opened = openResealed(inv, res.resealed);
+      if (!opened.ok) throw new Error(`release envelope did not open: ${opened.code}`);
+      upd(3, "done");
+      setResult(<Reveal arm={opened.arm} note={`Unblinded by ${inv.displayName}. Recorded at block ${res.block}.`} tx={res.tx} />);
+      onDone();
+    } catch (e) {
+      const i = s.findIndex((x) => x.state === "running");
+      if (i >= 0) upd(i, "failed");
+      setResult(<div className="result err" role="alert">{(e as Error).message}</div>);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="panel action">
+      <header><h3>Subject {label}</h3><small>{brk ? "code broken" : "sealed"}</small></header>
+      <div className="body">
+        {brk ? (
+          <>
+            <p className="note">Broken {brk.at ? new Date(brk.at).toLocaleString() : ""}. Reason on record: {brk.reason}</p>
+            <div className="row" style={{ marginTop: 12 }}>
+              {mineBroken && <button className="btn secondary" onClick={openMine}><LockOpen size={14} aria-hidden /> Open my release envelope</button>}
+              <button className="btn secondary" onClick={attemptTamper}><FileWarning size={14} aria-hidden /> Tamper with it</button>
+              <a className="btn secondary" href={txUrl(brk.tx)} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden /> Break tx</a>
+            </div>
+          </>
+        ) : (
+          <>
+            <button className="btn secondary block" onClick={attemptOpen}><KeyRound size={14} aria-hidden /> Try to open it with my key</button>
+            {mySite ? (
+              <>
+                <label htmlFor="reason">Emergency reason (public, on chain)</label>
+                <select id="reason" value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
+                <div className="row" style={{ marginTop: 12 }}>
+                  <button className="btn primary" disabled={busy} onClick={() => run(false)}>
+                    {busy ? <Loader2 size={14} className="spin" aria-hidden /> : <Siren size={14} aria-hidden />} Unblind subject {label}
+                  </button>
+                  <button className="btn secondary" disabled={busy} onClick={() => run(true)}><ShieldAlert size={14} aria-hidden /> Forge a request</button>
+                </div>
+                <p className="note" style={{ marginTop: 10 }}>Unblinding writes a real testnet transaction and can't be undone: this subject's code stays broken.</p>
+              </>
+            ) : (
+              <p className="note" style={{ marginTop: 12 }}>This subject belongs to another site. The contract refuses breaks across sites (<code>OtherSite</code>).</p>
+            )}
+          </>
+        )}
+        {steps.length > 0 && (
+          <ul className="steps" aria-live="polite">
+            {steps.map((st, i) => (
+              <li key={i} className={st.state === "pending" ? "pending" : ""}>
+                {st.state === "running" ? <Loader2 size={14} className="spin" aria-hidden /> : st.state === "done" ? <Check size={14} className="tick" aria-hidden /> : st.state === "failed" ? <X size={14} className="cross" aria-hidden /> : <span style={{ width: 14 }} />}
+                <span>{st.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {result}
+      </div>
+    </section>
+  );
+}
+
+function Reveal({ arm, note, tx }: { arm: { subject: string; treatment: string; detail: string; kit: string; arm: string }; note: string; tx?: string }) {
+  return (
+    <div className="result reveal" role="status">
+      <div style={{ fontSize: 12, color: "var(--seal)", fontWeight: 600 }}>SUBJECT {arm.subject} · ARM {arm.arm}</div>
+      <div className="arm">{arm.treatment}</div>
+      <div>{arm.detail} · kit <span className="mono">{arm.kit}</span></div>
+      <div className="meta">{note} {tx && <a href={txUrl(tx)} target="_blank" rel="noreferrer">View the break on the explorer</a>}</div>
+    </div>
+  );
+}

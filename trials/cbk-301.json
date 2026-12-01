@@ -1,0 +1,16 @@
+{
+  "id": "CBK-301",
+  "title": "CBK-301: randomised, double-blind, placebo-controlled Phase III study of Zentrava in moderate persistent asthma",
+  "synthetic": "Fictional trial, fictional drug, synthetic subjects. Testnet only.",
+  "arms": [
+    { "code": "A", "label": "Placebo", "detail": "Matching placebo tablet, once daily" },
+    { "code": "B", "label": "Zentrava 10 mg", "detail": "Zentrava (fictional) 10 mg tablet, once daily" }
+  ],
+  "blockSize": 4,
+  "sites": [
+    { "code": "02", "name": "Site 02 · Pune", "investigator": "pi-rao", "displayName": "Dr. A. Rao", "subjects": 20 },
+    { "code": "05", "name": "Site 05 · Accra", "investigator": "pi-mensah", "displayName": "Dr. K. Mensah", "subjects": 20 }
+  ],
+  "sealedTo": ["desk", "dsmb"],
+  "purpose": "codebreak-arm/v1"
+}

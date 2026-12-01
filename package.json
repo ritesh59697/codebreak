@@ -1,0 +1,28 @@
+{
+  "name": "codebreak",
+  "version": "1.0.0",
+  "description": "Emergency unblinding for blinded clinical trials, on QoreChain (Build Before Q-Day, Encrypted Apps)",
+  "scripts": {
+    "accounts": "node desk/scripts/accounts.mjs",
+    "deploy": "forge build --root contracts && node desk/scripts/deploy.mjs",
+    "seed": "node desk/scripts/seed-trial.mjs",
+    "test": "forge test --root contracts && node --test desk/test",
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@cosmjs/amino": "^0.39.0",
+    "@cosmjs/proto-signing": "^0.39.0",
+    "@cosmjs/stargate": "^0.39.0",
+    "@qorechain/evm": "^0.14.0",
+    "@qorechain/qoreseal": "^0.1.0",
+    "@qorechain/qoresign": "^0.2.0",
+    "@qorechain/sdk": "^0.14.0",
+    "@scure/bip39": "^2.4.0",
+    "cosmjs-types": "^0.11.0",
+    "viem": "^2.58.8"
+  },
+  "private": true
+}
