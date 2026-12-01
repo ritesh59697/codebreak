@@ -108,7 +108,31 @@ textarea { width: 100%; font: inherit; font-size: var(--t-sm); border: 1px solid
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .btn.block { width: 100%; }
+.btn.sm { padding: 6px 10px; font-size: var(--t-xs); }
 .row { display: flex; gap: calc(var(--u)*2); flex-wrap: wrap; }
+
+.tour { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*4); flex-wrap: wrap; padding: calc(var(--u)*3) calc(var(--u)*4); margin-bottom: calc(var(--u)*5); background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--r); }
+.tour-copy { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: var(--t-sm); color: var(--text-muted); }
+.tour-copy strong { color: var(--text); font-weight: 600; }
+.tour-actions { display: flex; gap: calc(var(--u)*2); flex-wrap: wrap; }
+
+.filters { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--bg); }
+.filter { border: 0; background: transparent; padding: 4px 10px; font: 500 var(--t-xs)/1.2 var(--font-body); color: var(--text-muted); cursor: pointer; }
+.filter.active { background: var(--accent); color: var(--accent-fg); }
+.empty-inline { font-size: var(--t-sm); color: var(--text-muted); padding: 6px 0; }
+
+.ledger-row { cursor: pointer; transition: background var(--fast) var(--ease); }
+.ledger-row:hover { background: var(--bg); }
+.ledger-row.active { background: var(--seal-soft); }
+.muted { color: var(--text-muted); font-size: var(--t-xs); }
+
+.proof { margin-top: calc(var(--u)*4); border-top: 1px solid var(--border); padding-top: calc(var(--u)*3); }
+.proof summary { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: var(--t-xs); font-weight: 600; color: var(--text-muted); list-style: none; }
+.proof summary::-webkit-details-marker { display: none; }
+.proof summary .chev { margin-left: auto; transition: transform var(--fast) var(--ease); }
+.proof[open] summary .chev { transform: rotate(180deg); }
+.proof-kv { margin-top: calc(var(--u)*3); font-size: var(--t-xs); }
+.proof-kv dd { display: block; overflow-wrap: anywhere; }
 
 .steps { list-style: none; margin: calc(var(--u)*3) 0 0; padding: 0; display: grid; gap: 6px; font-size: var(--t-sm); }
 .steps li { display: flex; gap: 8px; align-items: flex-start; }

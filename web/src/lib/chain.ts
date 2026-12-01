@@ -5,12 +5,12 @@ import { getNetwork, deriveUnifiedAccount } from "@qorechain/sdk";
 import { fetchPqKeyStatus } from "@qorechain/qoresign/network";
 import { classicalKeyFromPrivate, pqSign, pqKeyFromSeed } from "@qorechain/qoresign";
 import {
-  deriveSealKeys, signRecipientCard, open, envelopeFromText, toHex as sealHex,
+  deriveSealKeys, signRecipientCard, verifyRecipientCard, parseEnvelope, open, envelopeFromText, envelopeToText, toHex as sealHex,
 } from "@qorechain/qoreseal";
 import { fetchKemKey } from "@qorechain/qoreseal/network";
 import {
   createPublicClient, defineChain, http, parseAbi, parseAbiItem, keccak256, toBytes, hexToBytes, toHex, getAddress,
-  encodeFunctionData, BaseError, ContractFunctionRevertedError,
+  encodeFunctionData, decodeErrorResult, BaseError, ContractFunctionRevertedError,
 } from "viem";
 import deployment from "../../../deployments/testnet.json";
 import trial from "../../../trials/cbk-301.json";
@@ -104,10 +104,42 @@ export async function keyStatus(inv: Investigator) {
     fetchKemKey({ rest: NET.rest, address: inv.cosmos }),
     pub.readContract({ address: LEDGER, abi: ABI, functionName: "investigatorSite", args: [TRIAL_ID, inv.evm] }),
   ]);
+  let cardValid = false;
+  if (pq.registered && pq.publicKey && kem.registered && kem.publicKey) {
+    try {
+      verifyRecipientCard({
+        card: inv.card, chainId: NET.chainId, address: inv.cosmos, pqPublicKey: pq.publicKey, mlkemPublicKey: kem.publicKey,
+      });
+      cardValid = true;
+    } catch {
+      cardValid = false;
+    }
+  }
   return {
-    pq: pq.registered, pqBytes: pq.publicKey?.length ?? 0, pqMine: pq.publicKey ? sealHex(pq.publicKey) === sealHex(inv.pq.publicKey) : false,
-    kem: kem.registered, kemBytes: kem.publicKey?.length ?? 0, kemMine: kem.publicKey ? sealHex(kem.publicKey) === sealHex(inv.seal.mlkemPublicKey) : false,
+    pq: pq.registered, pqBytes: pq.publicKey?.length ?? 0, pqProven: Boolean(pq.possessionProven),
+    pqMine: pq.publicKey ? sealHex(pq.publicKey) === sealHex(inv.pq.publicKey) : false,
+    kem: kem.registered, kemBytes: kem.publicKey?.length ?? 0,
+    kemMine: kem.publicKey ? sealHex(kem.publicKey) === sealHex(inv.seal.mlkemPublicKey) : false,
+    cardValid,
     site: Number(site),
+  };
+}
+
+export function inspectEnvelope(bytes: Uint8Array) {
+  const parsed = parseEnvelope(bytes);
+  const armored = envelopeToText(bytes);
+  return {
+    version: parsed.version,
+    mode: parsed.mode,
+    bytes: bytes.length,
+    ciphertextBytes: parsed.ciphertext.length,
+    recipients: parsed.entries.map((e, i) => ({
+      index: i + 1,
+      hint: `0x${sealHex(e.hint)}`,
+      mlkemBytes: e.mlkemCiphertext.length,
+      x25519Bytes: e.x25519Ciphertext?.length ?? 0,
+    })),
+    armoredPreview: `${armored.slice(0, 72)}…${armored.slice(-18)}`,
   };
 }
 
@@ -149,19 +181,24 @@ export async function requestBreak(body: Record<string, unknown>) {
 }
 
 /** Ask the contract itself (eth_call from the desk) what it would do with this request. */
-export async function simulateBreak(desk: `0x${string}`, subject: number, inv: string, reason: string, signature: `0x${string}`) {
+export async function simulateBreak(desk: `0x${string}`, subject: number, inv: string, reason: string, signature: `0x${string}`, resealed: `0x${string}` = "0x01") {
   try {
     await pub.call({
       account: desk, to: LEDGER,
-      data: encodeFunctionData({ abi: ABI, functionName: "breakCode", args: [TRIAL_ID, subject, getAddress(inv), reason, signature, "0x01"] }),
+      data: encodeFunctionData({ abi: ABI, functionName: "breakCode", args: [TRIAL_ID, subject, getAddress(inv), reason, signature, resealed] }),
     });
     return { reverted: false as const };
   } catch (e) {
     if (e instanceof BaseError) {
       const rev = e.walk((x) => x instanceof ContractFunctionRevertedError);
       if (rev instanceof ContractFunctionRevertedError) return { reverted: true as const, error: rev.data?.errorName ?? rev.shortMessage };
-      // raw revert data: decode against the ABI
       const data = (e.walk((x) => typeof (x as { data?: unknown }).data === "string") as { data?: string } | null)?.data;
+      if (data && data.startsWith("0x")) {
+        try {
+          const decoded = decodeErrorResult({ abi: ABI, data: data as `0x${string}` });
+          return { reverted: true as const, error: decoded.errorName };
+        } catch { /* fall through */ }
+      }
       return { reverted: true as const, error: data ?? e.shortMessage };
     }
     return { reverted: true as const, error: String(e) };
