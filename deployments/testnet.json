@@ -1,1 +1,10 @@
-{"network":"qorechain-diana","ledger":"0x0000000000000000000000000000000000000000","deployTx":"0x00","fromBlock":"0"}
+{
+  "network": "qorechain-diana",
+  "evmChainId": 9800,
+  "ledger": "0x7a139eb54695b97786715123b88b39e2bd9c6f59",
+  "deployTx": "0x2f27019b053962ab9f8919f3a13993717d1b2349d8080fde94fc9cdcec3a8192",
+  "fromBlock": "11087630",
+  "pqcVerify": "0x0000000000000000000000000000000000000a01",
+  "pqcKeyStatus": "0x0000000000000000000000000000000000000a02",
+  "deployedAt": "2026-12-01T12:35:28.838Z"
+}

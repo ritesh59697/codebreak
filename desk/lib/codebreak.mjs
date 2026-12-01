@@ -1,6 +1,7 @@
 // Codebreak domain logic: trial config, sealing arms, the desk's break service.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { keccak256, toBytes, toHex, hexToBytes, getAddress } from "viem";
 import { open, verifyRecipientCard, envelopeToText } from "@qorechain/qoreseal";
 import { fetchKemKey, sealToAddresses } from "@qorechain/qoreseal/network";
@@ -9,7 +10,7 @@ import { pqVerify, parseAddress } from "@qorechain/qoresign";
 import { NET } from "./chain.mjs";
 import { read, write, logs, EV_SEALED } from "./ledger.mjs";
 
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 export function trialConfig(file) {
   file = file && /^[a-z0-9-]{1,32}$/.test(file) ? file : process.env.CODEBREAK_TRIAL ?? "cbk-301";

@@ -4,16 +4,17 @@
 // QORE_REST_URL / QORE_RPC_URL / QORE_EVM_RPC override them.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { generateMnemonic } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
 import { StargateClient } from "@cosmjs/stargate";
 import {
   EthNativeSigner, getNetwork, deriveUnifiedAccount, fetchPqcStatus, isRegisteredPqcKey,
-  signProofOfPossession, buildRegisterPqcKeyMsg, openEvmWindowMsg, fetchEvmWindow,
+  signProofOfPossession, buildRegisterPqcKeyMsg, openEvmWindowMsg, fetchEvmWindow, pqcMsg,
 } from "@qorechain/sdk";
 import { evmWindowCost } from "@qorechain/evm";
 import { classicalKeyFromPrivate } from "@qorechain/qoresign";
-import { buildRegisterKemKeyMessage, deriveSealKeys, signRecipientCard, toHex } from "@qorechain/qoreseal";
+import { deriveSealKeys, signRecipientCard, toHex } from "@qorechain/qoreseal";
 import { fetchKemKey } from "@qorechain/qoreseal/network";
 
 const NET_NAME = process.env.QORE_NETWORK ?? "testnet";
@@ -28,7 +29,7 @@ export const NET = {
   denom: preset.coin.base,
 };
 
-const KEYDIR = process.env.CODEBREAK_KEYS ?? path.join(path.dirname(new URL(import.meta.url).pathname), "..", ".keys");
+const KEYDIR = process.env.CODEBREAK_KEYS ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".keys");
 
 export function keyFile(name) {
   if (!/^[a-z0-9-]{1,24}$/.test(name ?? "")) throw new Error(`bad account name: ${name}`);
@@ -113,7 +114,7 @@ export async function registerKeys(acc) {
   }
   const kem = await fetchKemKey({ rest: NET.rest, address: acc.cosmos });
   if (!(kem.registered && toHex(kem.publicKey) === toHex(acc.seal.mlkemPublicKey))) {
-    const m = buildRegisterKemKeyMessage({ sender: acc.cosmos, mlkemPublicKey: acc.seal.mlkemPublicKey });
+    const m = pqcMsg.registerKemKey({ sender: acc.cosmos, publicKey: acc.seal.mlkemPublicKey });
     out.kemTx = await broadcast(acc, [m]);
     await waitFor(async () => {
       const k = await fetchKemKey({ rest: NET.rest, address: acc.cosmos });

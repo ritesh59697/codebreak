@@ -1,11 +1,12 @@
 // CodebreakLedger on the QoreChain EVM: reads, desk writes, window upkeep.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createPublicClient, createWalletClient, defineChain, http, parseAbi, parseAbiItem, toHex, hexToBytes } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { NET, openWindow, windowStatus, waitFor } from "./chain.mjs";
 
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const DEPLOYMENT_FILE = path.join(ROOT, "deployments", `${NET.name}.json`);
 
 export function deployment() {

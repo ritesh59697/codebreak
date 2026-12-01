@@ -10,7 +10,7 @@ import {
 
 type Trial = Awaited<ReturnType<typeof loadTrial>>;
 type Keys = Awaited<ReturnType<typeof keyStatus>>;
-type Entry = { mnemonic: string; displayName: string; name: string; site: string; account: string };
+type Entry = { mnemonic: string; displayName: string; name: string; site: string; account: string; evm?: string };
 
 const REASONS = [
   "Anaphylaxis: treating team must know whether active drug was given",
@@ -177,6 +177,8 @@ export function App() {
 }
 
 function investigatorName(entries: Entry[], addr: string, inv: Investigator | null) {
+  const match = entries.find((e) => e.evm?.toLowerCase() === addr.toLowerCase());
+  if (match) return match.displayName;
   if (inv && inv.evm.toLowerCase() === addr.toLowerCase()) return inv.displayName;
   return "";
 }

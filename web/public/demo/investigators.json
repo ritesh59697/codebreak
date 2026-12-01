@@ -1,0 +1,23 @@
+{
+  "note": "Synthetic testnet investigators. These keys are public on purpose so anyone can try an unblinding. Never publish a real key.",
+  "investigators": [
+    {
+      "site": "02",
+      "name": "Site 02 · Pune",
+      "displayName": "Dr. A. Rao",
+      "account": "pi-rao",
+      "evm": "0xB6C00f4CAe9D456f53a82BA8c09c8a9BF17206aa",
+      "cosmos": "qor1kmqq7n9wn4zk75ag9w5vp8y2n0chyp42qeqjcq",
+      "mnemonic": "wool service shield apart elephant fade three nasty judge depend busy december aware black thank jelly quantum maid box century multiply patch few tool"
+    },
+    {
+      "site": "05",
+      "name": "Site 05 · Accra",
+      "displayName": "Dr. K. Mensah",
+      "account": "pi-mensah",
+      "evm": "0x037E33f961694bdC4b7a496BEc4314aa7EBfEd2B",
+      "cosmos": "qor1qdlr87tpd99acjm6f947csc54fltlmftxeftg7",
+      "mnemonic": "effort matter educate cancel occur glare social deliver since crunch warrior cannon dust video impose pact comfort punch morning broccoli crew winner fall reduce"
+    }
+  ]
+}

@@ -6,7 +6,7 @@
     "accounts": "node desk/scripts/accounts.mjs",
     "deploy": "forge build --root contracts && node desk/scripts/deploy.mjs",
     "seed": "node desk/scripts/seed-trial.mjs",
-    "test": "forge test --root contracts && node --test desk/test",
+    "test": "forge test --root contracts && node --test desk/test/*.test.mjs",
     "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build"
   },
