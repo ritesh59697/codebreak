@@ -1,13 +1,14 @@
 {
-  "buildCommand": "npm --prefix web run build",
+  "installCommand": "npm install && npm --prefix web install",
+  "buildCommand": "npm run build",
   "outputDirectory": "web/dist",
   "functions": {
     "api/break.mjs": {
-      "includeFiles": "{trials/**,deployments/**,desk/**}"
+      "maxDuration": 60,
+      "includeFiles": "{trials/**,deployments/**,desk/dist/**}"
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

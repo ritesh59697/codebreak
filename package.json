@@ -8,10 +8,13 @@
     "seed": "node desk/scripts/seed-trial.mjs",
     "test": "forge test --root contracts && node --test desk/test/*.test.mjs",
     "dev": "npm --prefix web run dev",
-    "build": "npm --prefix web run build"
+    "build": "node desk/scripts/bundle-api.mjs && npm --prefix web run build"
   },
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "dependencies": {
     "@cosmjs/amino": "^0.39.0",
     "@cosmjs/proto-signing": "^0.39.0",

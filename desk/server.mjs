@@ -1,6 +1,6 @@
 // Local stand-in for the hosted /api routes: node desk/server.mjs (PORT, default 8787).
 import http from "node:http";
-import handler from "../api/break.mjs";
+import handler from "./lib/break-handler.mjs";
 
 const port = Number(process.env.PORT ?? 8787);
 http.createServer(async (req, res) => {

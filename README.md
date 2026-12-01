@@ -4,6 +4,8 @@
 
 Built for **Build Before Q-Day: The QoreChain Developer Fest** (**Encrypted Apps** track + **Best AI-Native Build**).
 
+* **Live Demo:** https://codebreak-tawny.vercel.app
+
 ---
 
 ## Why Codebreak Exists

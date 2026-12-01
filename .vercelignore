@@ -1,0 +1,8 @@
+desk/.keys/
+desk/cards/
+desk/test/
+contracts/
+.env
+.env.*
+!.env.example
+.git/

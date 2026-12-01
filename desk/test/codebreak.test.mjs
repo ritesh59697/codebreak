@@ -10,7 +10,7 @@ import {
 import {
   trialConfig, trialId, subjectNumber, subjectLabel, RELEASE_PURPOSE,
 } from "../lib/codebreak.mjs";
-import breakHandler from "../../api/break.mjs";
+import breakHandler from "../lib/break-handler.mjs";
 
 const CHAIN_ID = "qorechain-diana";
 
