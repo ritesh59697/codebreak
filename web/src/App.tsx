@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Check, X, Loader2, ShieldAlert, Lock, LockOpen, ExternalLink, FileWarning, KeyRound, RefreshCw, Siren, Github, ShieldCheck, ChevronDown,
+  Check, X, Loader2, ShieldAlert, Lock, LockOpen, ExternalLink, FileWarning, KeyRound, RefreshCw, Siren, Github,
+  ShieldCheck, ChevronDown, House, ClipboardList, Landmark,
 } from "lucide-react";
 import {
   TRIAL, TRIAL_ID, LEDGER, RELEASE_PURPOSE, DEPLOYMENT, NET, loadTrial, loadInvestigator, keyStatus, tryOpen, openResealed, breakMessage,
   signBreak, strangerKey, requestBreak, simulateBreak, tamper, inspectEnvelope, subjectLabel, short, txUrl, addrUrl,
   type Investigator, type Envelope, type BreakRec,
 } from "./lib/chain";
+import { Overview, type Route } from "./components/Overview";
+import { AttackLab } from "./components/AttackLab";
+import { LedgerView } from "./components/LedgerView";
 
 type Trial = Awaited<ReturnType<typeof loadTrial>>;
 type Keys = Awaited<ReturnType<typeof keyStatus>>;
-type Entry = { mnemonic: string; displayName: string; name: string; site: string; account: string; evm?: string };
+type Entry = { mnemonic: string; displayName: string; name: string; site: string; account: string; evm?: string; cosmos?: string };
 type Filter = "all" | "sealed" | "broken";
 
 const REASONS = [
@@ -22,7 +26,14 @@ const REASONS = [
 const CUSTOM_REASON = "__custom__";
 const REPO = import.meta.env.VITE_REPO_URL || "https://github.com/ritesh59697/codebreak";
 
+function parseHash(): Route {
+  const path = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+  if (path === "console" || path === "attacks" || path === "ledger") return path;
+  return "home";
+}
+
 export function App() {
+  const [route, setRoute] = useState<Route>(parseHash);
   const [trial, setTrial] = useState<Trial | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -31,6 +42,22 @@ export function App() {
   const [keys, setKeys] = useState<Keys | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+
+  useEffect(() => {
+    const onHash = () => setRoute(parseHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const go = useCallback((next: Route, subject?: number) => {
+    if (subject !== undefined) {
+      setFilter("all");
+      setSelected(subject);
+    }
+    window.location.hash = next === "home" ? "#/" : `#/${next}`;
+    setRoute(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   const refresh = useCallback(async () => {
     try { setTrial(await loadTrial()); setError(null); } catch (e) { setError(`Could not reach the QoreChain testnet: ${(e as Error).message}`); }
@@ -64,175 +91,205 @@ export function App() {
 
   const env = trial?.envelopes.find((e) => e.subject === selected) ?? null;
 
+  const tabs: { id: Route; label: string; icon: typeof House }[] = [
+    { id: "home", label: "Overview", icon: House },
+    { id: "console", label: "Trial console", icon: ClipboardList },
+    { id: "attacks", label: "Attack lab", icon: ShieldAlert },
+    { id: "ledger", label: "Break ledger", icon: Landmark },
+  ];
+
   return (
     <div className="wrap">
       <header className="top">
-        <div className="brand">
+        <a className="brand" href="#/" onClick={(e) => { e.preventDefault(); go("home"); }}>
           <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden><rect x="3" y="7" width="26" height="18" rx="2" fill="#E8D9B5" stroke="#5B4A2E" strokeWidth="1.5"/><path d="M3 9l13 9 13-9" fill="none" stroke="#5B4A2E" strokeWidth="1.5"/><circle cx="16" cy="18" r="4" fill="#A3261C"/></svg>
-          <div><h1>Codebreak</h1><p>Emergency unblinding for blinded clinical trials</p></div>
-        </div>
+          <div><h1>Codebreak</h1><p>Emergency unblinding on QoreChain · {NET.chainId}</p></div>
+        </a>
+
+        <nav className="nav" aria-label="Main navigation">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button key={t.id} className={`nav-tab ${route === t.id ? "active" : ""}`} aria-current={route === t.id ? "page" : undefined} onClick={() => go(t.id)}>
+                <Icon size={14} aria-hidden />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
         <div className="net">
-          <span className="pill">{NET.chainId} testnet</span>
           <a className="pill" href={addrUrl(LEDGER)} target="_blank" rel="noreferrer">ledger {short(LEDGER, 6, 4)} <ExternalLink size={12} aria-hidden /></a>
           <a className="pill" href={REPO} target="_blank" rel="noreferrer"><Github size={12} aria-hidden /> source</a>
         </div>
       </header>
 
-      <section className="lede">
-        <div>
-          <h2>Break one subject's code. Leave every other envelope sealed. Show everyone you did.</h2>
-          <p>
-            Each subject's treatment arm in {TRIAL.id} is sealed with ML-KEM-1024 to the unblinding desk and the DSMB, and the envelopes sit on chain.
-            Investigators can't open them. In an emergency the investigator signs a request with their ML-DSA-87 key. The contract checks that signature
-            with QoreChain's <code>pqcVerify</code> precompile, the desk re-seals that one arm to the investigator, and the break becomes a public record.
-          </p>
-        </div>
-        <div className="facts" aria-live="polite">
-          <div className="fact"><b>{trial ? trial.subjects : "–"}</b><span>sealed envelopes</span></div>
-          <div className="fact seal"><b>{trial ? trial.broken : "–"}</b><span>codes broken</span></div>
-          <div className="fact"><b>{TRIAL.sites.length}</b><span>sites</span></div>
-        </div>
-      </section>
+      {error && <div className="result err" role="alert" style={{ marginBottom: 20 }}>{error} <button className="btn secondary sm" onClick={refresh}><RefreshCw size={14} aria-hidden /> Retry</button></div>}
 
-      <section className="tour" aria-label="Judge quick tour">
-        <div className="tour-copy">
-          <strong>Judge in 60 seconds</strong>
-          <span>Test live refusals and post-quantum unblinding against <code>qorechain-diana</code> with zero wallet setup:</span>
-        </div>
-        <div className="tour-actions">
-          {picks.mineSealed !== null && (
-            <button className="btn secondary sm" onClick={() => { setFilter("all"); setSelected(picks.mineSealed); }}>
-              1 · Sealed subject ({subjectLabel(picks.mineSealed)})
-            </button>
-          )}
-          {picks.otherSealed !== null && (
-            <button className="btn secondary sm" onClick={() => { setFilter("all"); setSelected(picks.otherSealed); }}>
-              2 · Cross-site guard ({subjectLabel(picks.otherSealed)})
-            </button>
-          )}
-          {picks.firstBroken !== null && (
-            <button className="btn secondary sm" onClick={() => { setFilter("all"); setSelected(picks.firstBroken); }}>
-              3 · Broken & tamper check ({subjectLabel(picks.firstBroken)})
-            </button>
-          )}
-        </div>
-      </section>
+      {route === "home" && (
+        <Overview
+          subjects={trial?.subjects ?? 40}
+          broken={trial?.broken ?? 0}
+          envelopes={trial?.envelopes ?? []}
+          breaks={trial?.breaks ?? []}
+          onGo={go}
+        />
+      )}
 
-      {error && <div className="result err" role="alert">{error} <button className="btn secondary" onClick={refresh}><RefreshCw size={14} aria-hidden /> Retry</button></div>}
+      {route === "attacks" && (
+        <AttackLab
+          inv={inv}
+          desk={trial?.desk ?? null}
+          envelopes={trial?.envelopes ?? []}
+          breaks={trial?.breaks ?? []}
+          site={keys?.site ?? 2}
+        />
+      )}
 
-      <div className="grid">
-        <div>
-          <section className="panel">
-            <header>
-              <div>
-                <h3>{TRIAL.id} code-break envelopes</h3>
-                <small>{TRIAL.synthetic}</small>
-              </div>
-              {trial && (
-                <div className="filters" role="group" aria-label="Filter envelopes">
-                  <button className={`filter ${filter === "all" ? "active" : ""}`} onClick={() => setFilter("all")}>All ({trial.envelopes.length})</button>
-                  <button className={`filter ${filter === "sealed" ? "active" : ""}`} onClick={() => setFilter("sealed")}>Sealed ({trial.envelopes.length - trial.breaks.length})</button>
-                  <button className={`filter ${filter === "broken" ? "active" : ""}`} onClick={() => setFilter("broken")}>Broken ({trial.breaks.length})</button>
-                </div>
+      {route === "ledger" && (
+        <LedgerView
+          entries={entries}
+          breaks={trial?.breaks ?? []}
+          desk={trial?.desk ?? null}
+          selected={selected}
+          onInspect={(subject) => go("console", subject)}
+        />
+      )}
+
+      {route === "console" && (
+        <>
+          <section className="tour" aria-label="Judge quick tour">
+            <div className="tour-copy">
+              <strong>Judge in 60 seconds</strong>
+              <span>Test live refusals and post-quantum unblinding against <code>qorechain-diana</code> with zero wallet setup:</span>
+            </div>
+            <div className="tour-actions">
+              {picks.mineSealed !== null && (
+                <button className="btn secondary sm" onClick={() => { setFilter("all"); setSelected(picks.mineSealed); }}>
+                  1 · Sealed subject ({subjectLabel(picks.mineSealed)})
+                </button>
               )}
-            </header>
-            <div className="body">
-              {!trial && !error && <div className="loading"><Loader2 className="spin" size={18} aria-hidden /> Reading envelopes from the chain…</div>}
-              {trial && TRIAL.sites.map((s) => {
-                const list = trial.envelopes
-                  .filter((e) => Math.floor(e.subject / 1000) === Number(s.code))
-                  .filter((e) => filter === "all" ? true : filter === "broken" ? bySubject.has(e.subject) : !bySubject.has(e.subject))
-                  .sort((a, b) => a.subject - b.subject);
-                return (
-                  <div className="site" key={s.code}>
-                    <h4>{s.name} · {s.displayName}{keys && keys.site === Number(s.code) && <span className="pill ok">your site</span>}</h4>
-                    {list.length === 0
-                      ? <div className="empty-inline">No {filter} envelopes at this site.</div>
-                      : (
-                        <div className="envs">
-                          {list.map((e) => {
-                            const broken = bySubject.has(e.subject);
-                            const mine = keys?.site === Math.floor(e.subject / 1000);
-                            return (
-                              <button key={e.subject} className={`env ${broken ? "broken" : ""} ${selected === e.subject ? "selected" : ""} ${mine ? "" : "other"}`}
-                                onClick={() => setSelected(e.subject)} aria-pressed={selected === e.subject}
-                                aria-label={`Subject ${subjectLabel(e.subject)}, ${broken ? "code broken" : "sealed"}`}>
-                                <span className="n">{subjectLabel(e.subject)}</span>
-                                <span className="wax" aria-hidden />
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
+              {picks.otherSealed !== null && (
+                <button className="btn secondary sm" onClick={() => { setFilter("all"); setSelected(picks.otherSealed); }}>
+                  2 · Cross-site guard ({subjectLabel(picks.otherSealed)})
+                </button>
+              )}
+              {picks.firstBroken !== null && (
+                <button className="btn secondary sm" onClick={() => { setFilter("all"); setSelected(picks.firstBroken); }}>
+                  3 · Broken &amp; tamper check ({subjectLabel(picks.firstBroken)})
+                </button>
+              )}
+            </div>
+          </section>
+
+          <div className="grid">
+            <div>
+              <section className="panel">
+                <header>
+                  <div>
+                    <h3>{TRIAL.id} code-break envelopes</h3>
+                    <small>{TRIAL.synthetic}</small>
                   </div>
-                );
-              })}
+                  {trial && (
+                    <div className="filters" role="group" aria-label="Filter envelopes">
+                      <button className={`filter ${filter === "all" ? "active" : ""}`} onClick={() => setFilter("all")}>All ({trial.envelopes.length})</button>
+                      <button className={`filter ${filter === "sealed" ? "active" : ""}`} onClick={() => setFilter("sealed")}>Sealed ({trial.envelopes.length - trial.breaks.length})</button>
+                      <button className={`filter ${filter === "broken" ? "active" : ""}`} onClick={() => setFilter("broken")}>Broken ({trial.breaks.length})</button>
+                    </div>
+                  )}
+                </header>
+                <div className="body">
+                  {!trial && !error && <div className="loading"><Loader2 className="spin" size={18} aria-hidden /> Reading envelopes from the chain…</div>}
+                  {trial && TRIAL.sites.map((s) => {
+                    const list = trial.envelopes
+                      .filter((e) => Math.floor(e.subject / 1000) === Number(s.code))
+                      .filter((e) => filter === "all" ? true : filter === "broken" ? bySubject.has(e.subject) : !bySubject.has(e.subject))
+                      .sort((a, b) => a.subject - b.subject);
+                    return (
+                      <div className="site" key={s.code}>
+                        <h4>{s.name} · {s.displayName}{keys && keys.site === Number(s.code) && <span className="pill ok">your site</span>}</h4>
+                        {list.length === 0
+                          ? <div className="empty-inline">No {filter} envelopes at this site.</div>
+                          : (
+                            <div className="envs">
+                              {list.map((e) => {
+                                const broken = bySubject.has(e.subject);
+                                const mine = keys?.site === Math.floor(e.subject / 1000);
+                                return (
+                                  <button key={e.subject} className={`env ${broken ? "broken" : ""} ${selected === e.subject ? "selected" : ""} ${mine ? "" : "other"}`}
+                                    onClick={() => setSelected(e.subject)} aria-pressed={selected === e.subject}
+                                    aria-label={`Subject ${subjectLabel(e.subject)}, ${broken ? "code broken" : "sealed"}`}>
+                                    <span className="n">{subjectLabel(e.subject)}</span>
+                                    <span className="wax" aria-hidden />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="panel ledger">
+                <header><h3>Break ledger</h3><small>Every unblinding, read from <code>CodeBroken</code> events (click a row to inspect)</small></header>
+                {trial && trial.breaks.length === 0 && <div className="empty">No code has been broken. Every envelope is still sealed.</div>}
+                {trial && trial.breaks.length > 0 && (
+                  <table>
+                    <thead><tr><th>Subject</th><th>Investigator</th><th>Reason given</th><th>Block / Time</th><th>Transaction</th></tr></thead>
+                    <tbody>
+                      {[...trial.breaks].sort((a, b) => Number(b.block - a.block)).map((b) => (
+                        <tr key={b.tx} className={`ledger-row ${selected === b.subject ? "active" : ""}`} onClick={() => setSelected(b.subject)}>
+                          <td className="mono">{subjectLabel(b.subject)}</td>
+                          <td>{investigatorName(entries, b.investigator, inv)} <span className="mono">{short(b.investigator, 6, 4)}</span></td>
+                          <td>{b.reason}</td>
+                          <td><span className="mono">#{b.block.toString()}</span><br /><small className="muted">{b.at ? new Date(b.at).toLocaleString() : "–"}</small></td>
+                          <td onClick={(e) => e.stopPropagation()}><a href={txUrl(b.tx)} target="_blank" rel="noreferrer" className="mono">{short(b.tx, 8, 6)}</a></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
             </div>
-          </section>
 
-          <section className="panel ledger">
-            <header><h3>Break ledger</h3><small>Every unblinding, read from <code>CodeBroken</code> events (click a row to inspect)</small></header>
-            {trial && trial.breaks.length === 0 && <div className="empty">No code has been broken. Every envelope is still sealed.</div>}
-            {trial && trial.breaks.length > 0 && (
-              <table>
-                <thead><tr><th>Subject</th><th>Investigator</th><th>Reason given</th><th>Block / Time</th><th>Transaction</th></tr></thead>
-                <tbody>
-                  {[...trial.breaks].sort((a, b) => Number(b.block - a.block)).map((b) => (
-                    <tr key={b.tx} className={`ledger-row ${selected === b.subject ? "active" : ""}`} onClick={() => setSelected(b.subject)}>
-                      <td className="mono">{subjectLabel(b.subject)}</td>
-                      <td>{investigatorName(entries, b.investigator, inv)} <span className="mono">{short(b.investigator, 6, 4)}</span></td>
-                      <td>{b.reason}</td>
-                      <td><span className="mono">#{b.block.toString()}</span><br /><small className="muted">{b.at ? new Date(b.at).toLocaleString() : "–"}</small></td>
-                      <td onClick={(e) => e.stopPropagation()}><a href={txUrl(b.tx)} target="_blank" rel="noreferrer" className="mono">{short(b.tx, 8, 6)}</a></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
+            <aside className="side">
+              <section className="panel">
+                <header><h3>You are the investigator</h3><small>keys live in this browser</small></header>
+                <div className="body who">
+                  {entries.length > 1 && (
+                    <select value={who} onChange={(e) => setWho(Number(e.target.value))} aria-label="Choose investigator">
+                      {entries.map((e, i) => <option key={e.account} value={i}>{e.displayName} · {e.name}</option>)}
+                    </select>
+                  )}
+                  {!inv && <div className="loading"><Loader2 className="spin" size={18} aria-hidden /> Deriving keys…</div>}
+                  {inv && (
+                    <>
+                      <div className="name">{inv.displayName}</div>
+                      <dl className="kv">
+                        <dt>Account</dt><dd><a className="mono" href={addrUrl(inv.cosmos)} target="_blank" rel="noreferrer">{short(inv.cosmos, 10, 6)}</a></dd>
+                        <dt>ML-DSA-87</dt><dd>{keys ? <Status ok={keys.pq && keys.pqMine} text={keys.pq ? `on chain, ${keys.pqBytes} B` : "not registered"} /> : "…"}</dd>
+                        <dt>Possession</dt><dd>{keys ? <Status ok={keys.pqProven} text={keys.pqProven ? "proven on chain" : "unproven"} /> : "…"}</dd>
+                        <dt>ML-KEM-1024</dt><dd>{keys ? <Status ok={keys.kem && keys.kemMine} text={keys.kem ? `on chain, ${keys.kemBytes} B` : "not registered"} /> : "…"}</dd>
+                        <dt>Card binding</dt><dd>{keys ? <Status ok={keys.cardValid} text={keys.cardValid ? "ML-DSA card verified" : "mismatch"} /> : "…"}</dd>
+                        <dt>Enrolled</dt><dd>{keys ? <Status ok={keys.site > 0} text={keys.site ? `site ${String(keys.site).padStart(2, "0")}` : "no"} /> : "…"}</dd>
+                      </dl>
+                      <p className="note">A synthetic testnet investigator. Its key is public on purpose so anyone can try an unblinding. Never publish a real key.</p>
+                    </>
+                  )}
+                </div>
+              </section>
 
-          <section className="how" aria-label="How it works">
-            <div><b>1 · Sealed at randomisation</b>Each arm is sealed with QoreSeal (ML-KEM-1024 + X25519) to the desk and the DSMB, whose keys are registered on chain and bound by ML-DSA-87-signed cards.</div>
-            <div><b>2 · Signed request</b>The investigator signs subject, reason and a nonce with ML-DSA-87 in the browser. No password, no phone call.</div>
-            <div><b>3 · Checked on chain</b>The contract reads the investigator's key with <code>pqcKeyStatus</code>, needs proof of possession, and verifies the signature with <code>pqcVerify</code>.</div>
-            <div><b>4 · One envelope opens</b>The desk re-seals that arm to the investigator's registered ML-KEM-1024 key. Each code breaks once, and the break is public.</div>
-          </section>
-        </div>
-
-        <aside className="side">
-          <section className="panel">
-            <header><h3>You are the investigator</h3><small>keys live in this browser</small></header>
-            <div className="body who">
-              {entries.length > 1 && (
-                <select value={who} onChange={(e) => setWho(Number(e.target.value))} aria-label="Choose investigator">
-                  {entries.map((e, i) => <option key={e.account} value={i}>{e.displayName} · {e.name}</option>)}
-                </select>
+              {inv && keys && trial && (
+                selected === null || !env
+                  ? <section className="panel"><div className="body empty">Pick a subject's envelope to act on it.</div></section>
+                  : <SubjectPanel key={`${inv.evm}-${selected}`} inv={inv} keys={keys} env={env} brk={bySubject.get(selected) ?? null} desk={trial.desk} onDone={refresh} />
               )}
-              {!inv && <div className="loading"><Loader2 className="spin" size={18} aria-hidden /> Deriving keys…</div>}
-              {inv && (
-                <>
-                  <div className="name">{inv.displayName}</div>
-                  <dl className="kv">
-                    <dt>Account</dt><dd><a className="mono" href={addrUrl(inv.cosmos)} target="_blank" rel="noreferrer">{short(inv.cosmos, 10, 6)}</a></dd>
-                    <dt>ML-DSA-87</dt><dd>{keys ? <Status ok={keys.pq && keys.pqMine} text={keys.pq ? `on chain, ${keys.pqBytes} B` : "not registered"} /> : "…"}</dd>
-                    <dt>Possession</dt><dd>{keys ? <Status ok={keys.pqProven} text={keys.pqProven ? "proven on chain" : "unproven"} /> : "…"}</dd>
-                    <dt>ML-KEM-1024</dt><dd>{keys ? <Status ok={keys.kem && keys.kemMine} text={keys.kem ? `on chain, ${keys.kemBytes} B` : "not registered"} /> : "…"}</dd>
-                    <dt>Card binding</dt><dd>{keys ? <Status ok={keys.cardValid} text={keys.cardValid ? "ML-DSA card verified" : "mismatch"} /> : "…"}</dd>
-                    <dt>Enrolled</dt><dd>{keys ? <Status ok={keys.site > 0} text={keys.site ? `site ${String(keys.site).padStart(2, "0")}` : "no"} /> : "…"}</dd>
-                  </dl>
-                  <p className="note">A synthetic testnet investigator. Its key is public on purpose so anyone can try an unblinding. Never publish a real key.</p>
-                </>
-              )}
-            </div>
-          </section>
-
-          {inv && keys && trial && (
-            selected === null || !env
-              ? <section className="panel"><div className="body empty">Pick a subject's envelope to act on it.</div></section>
-              : <SubjectPanel key={`${inv.evm}-${selected}`} inv={inv} keys={keys} env={env} brk={bySubject.get(selected) ?? null} desk={trial.desk} onDone={refresh} />
-          )}
-        </aside>
-      </div>
+            </aside>
+          </div>
+        </>
+      )}
 
       <footer className="foot">
         <span>Codebreak · built for QoreChain Build Before Q-Day (Encrypted Apps) · testnet only, nothing here has value</span>
@@ -426,7 +483,7 @@ function SubjectPanel({ inv, keys, env, brk, desk, onDone }: { inv: Investigator
         {result}
 
         <details className="proof">
-          <summary><ShieldCheck size={14} aria-hidden /> Cryptographic proof & QoreSeal inspection <ChevronDown size={14} className="chev" aria-hidden /></summary>
+          <summary><ShieldCheck size={14} aria-hidden /> Cryptographic proof &amp; QoreSeal inspection <ChevronDown size={14} className="chev" aria-hidden /></summary>
           <dl className="kv proof-kv">
             <dt>Arm envelope</dt>
             <dd>QoreSeal v{parsedArm.version} · {parsedArm.mode} ({parsedArm.bytes} B)</dd>
