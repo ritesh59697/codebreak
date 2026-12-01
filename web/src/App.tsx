@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Check, X, Loader2, ShieldAlert, Lock, LockOpen, ExternalLink, FileWarning, KeyRound, RefreshCw, Siren, Github,
-  ShieldCheck, ChevronDown, House, ClipboardList, Landmark,
+  ShieldCheck, ChevronDown, House, ClipboardList, Landmark, FileLock2,
 } from "lucide-react";
 import {
   TRIAL, TRIAL_ID, LEDGER, RELEASE_PURPOSE, DEPLOYMENT, NET, loadTrial, loadInvestigator, keyStatus, tryOpen, openResealed, breakMessage,
@@ -102,8 +102,8 @@ export function App() {
     <div className="wrap">
       <header className="top">
         <a className="brand" href="#/" onClick={(e) => { e.preventDefault(); go("home"); }}>
-          <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden><rect x="3" y="7" width="26" height="18" rx="2" fill="#E8D9B5" stroke="#5B4A2E" strokeWidth="1.5"/><path d="M3 9l13 9 13-9" fill="none" stroke="#5B4A2E" strokeWidth="1.5"/><circle cx="16" cy="18" r="4" fill="#A3261C"/></svg>
-          <div><h1>Codebreak</h1><p>Emergency unblinding on QoreChain · {NET.chainId}</p></div>
+          <span className="brand-mark" aria-hidden><FileLock2 size={18} /></span>
+          <div><h1>Codebreak</h1><p>Emergency unblinding · {NET.chainId}</p></div>
         </a>
 
         <nav className="nav" aria-label="Main navigation">
@@ -128,6 +128,7 @@ export function App() {
 
       {route === "home" && (
         <Overview
+          inv={inv}
           subjects={trial?.subjects ?? 40}
           broken={trial?.broken ?? 0}
           envelopes={trial?.envelopes ?? []}
