@@ -56,7 +56,7 @@ export function Overview({ inv, subjects, broken, envelopes, breaks, onGo }: Pro
     <div className="stack-xl">
       <section className="hero">
         <div className="hero-copy">
-          <div className="eyebrow-line mono">QORECHAIN {NET.chainId.toUpperCase()} · PHASE III {TRIAL.id}</div>
+          <div className="eyebrow-line mono">{NET.chainId.toUpperCase()} TESTNET · PHASE III {TRIAL.id}</div>
           <h1>Break one subject. Leave every other arm sealed.</h1>
           <p className="hero-lead">
             Post-quantum emergency unblinding for clinical trials. Every subject stays encrypted until an enrolled investigator signs on chain.
